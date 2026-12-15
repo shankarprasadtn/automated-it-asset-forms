@@ -2599,6 +2599,7 @@ function ensureActiveRecord() {
 // ==========================================================================
 
 const ESIGN_WEBHOOK_STORAGE_KEY = 'assetfill_esign_webhook_url';
+const ESIGN_TSG_EMAIL_STORAGE_KEY = 'assetfill_esign_tsg_email';
 let esignBulkMode = false;
 
 function escapeHtml(str) {
@@ -2669,6 +2670,8 @@ function buildESignLink(record, recordIndex) {
   const empNum = getEmployeeNumberFromRecord(record);
   const empName = getEmployeeNameFromRecord(record);
   const email = getEmployeeEmailFromRecord(record);
+  const tsgEmail = (localStorage.getItem(ESIGN_TSG_EMAIL_STORAGE_KEY) || '').trim();
+  const webhookUrl = (localStorage.getItem(ESIGN_WEBHOOK_STORAGE_KEY) || '').trim();
   const compactData = {
     t: appState.assetType || 'laptop',
     u: empName,
@@ -2686,6 +2689,8 @@ function buildESignLink(record, recordIndex) {
     hs: getFieldValueByAliases(record, ['Headset'], ['headset']),
     dk: getFieldValueByAliases(record, ['Docking'], ['docking'])
   };
+  if (tsgEmail) compactData.tsg = tsgEmail;
+  if (webhookUrl) compactData.wh = webhookUrl;
   const baseUrl = window.location.href.split('#')[0].split('?')[0];
   return `${baseUrl}#esign=${encodeESignToken(compactData)}`;
 }
@@ -2885,6 +2890,7 @@ function openESignModal(isBulk) {
   const subjectInput = document.getElementById('esign-email-subject');
   const bodyInput = document.getElementById('esign-email-body');
   const webhookInput = document.getElementById('esign-webhook-url');
+  const tsgEmailInput = document.getElementById('esign-tsg-email');
   const markBtn = document.getElementById('btn-mark-esigned');
   const mailtoBtn = document.getElementById('btn-trigger-mailto');
   const feedback = document.getElementById('esign-feedback');
@@ -2892,6 +2898,9 @@ function openESignModal(isBulk) {
   if (feedback) feedback.style.display = 'none';
   if (webhookInput) {
     webhookInput.value = localStorage.getItem(ESIGN_WEBHOOK_STORAGE_KEY) || '';
+  }
+  if (tsgEmailInput) {
+    tsgEmailInput.value = localStorage.getItem(ESIGN_TSG_EMAIL_STORAGE_KEY) || '';
   }
 
   if (esignBulkMode) {
@@ -2944,8 +2953,26 @@ function registerESignEvents() {
   const webhookBtn = document.getElementById('btn-trigger-webhook');
   const markSignedBtn = document.getElementById('btn-mark-esigned');
   const webhookInput = document.getElementById('esign-webhook-url');
+  const tsgEmailInput = document.getElementById('esign-tsg-email');
   const copyLinkBtn = document.getElementById('btn-copy-esign-link');
   const downloadHtmlBtn = document.getElementById('btn-download-esign-html');
+
+  const refreshActiveESignLink = () => {
+    if (appState.rows.length === 0 || esignBulkMode) return;
+    const record = appState.rows[appState.currentPreviewIndex];
+    const payload = buildESignEmailPayload(record, appState.currentPreviewIndex);
+    const linkInput = document.getElementById('esign-link-input');
+    const bodyInput = document.getElementById('esign-email-body');
+    if (linkInput) linkInput.value = payload.esignLink;
+    if (bodyInput) bodyInput.value = payload.body;
+  };
+
+  if (tsgEmailInput) {
+    tsgEmailInput.addEventListener('change', () => {
+      localStorage.setItem(ESIGN_TSG_EMAIL_STORAGE_KEY, tsgEmailInput.value.trim());
+      refreshActiveESignLink();
+    });
+  }
 
   if (copyLinkBtn) {
     copyLinkBtn.addEventListener('click', async () => {
@@ -2989,6 +3016,7 @@ function registerESignEvents() {
   if (webhookInput) {
     webhookInput.addEventListener('change', () => {
       localStorage.setItem(ESIGN_WEBHOOK_STORAGE_KEY, webhookInput.value.trim());
+      refreshActiveESignLink();
     });
   }
 
@@ -3207,6 +3235,8 @@ function checkAndLaunchESignPortal() {
     const sigNameInput = document.getElementById('portal-signature-name');
     const agreeChk = document.getElementById('chk-portal-agree');
     const submitBtn = document.getElementById('btn-portal-submit-sign');
+    const downloadSignedBtn = document.getElementById('btn-portal-download-signed-pdf');
+    const emailTsgBtn = document.getElementById('btn-portal-email-tsg');
     const printBtn = document.getElementById('btn-portal-print');
     const feedback = document.getElementById('portal-sign-feedback');
 
@@ -3217,8 +3247,44 @@ function checkAndLaunchESignPortal() {
     if (printBtn) {
       printBtn.addEventListener('click', () => window.print());
     }
+    if (downloadSignedBtn) {
+      downloadSignedBtn.addEventListener('click', async () => {
+        downloadSignedBtn.disabled = true;
+        try {
+          await triggerAgreementPdfDownload(0);
+        } finally {
+          downloadSignedBtn.disabled = false;
+        }
+      });
+    }
+    if (emailTsgBtn) {
+      emailTsgBtn.addEventListener('click', async () => {
+        emailTsgBtn.disabled = true;
+        try {
+          const filename = await triggerAgreementPdfDownload(0);
+          const tsgTo = data.tsg || '';
+          const subj = `SIGNED: IT Asset Agreement - ${data.u || 'Employee'} (${data.id || 'N/A'})`;
+          const mailBody = [
+            `Hello TSG Team,`,
+            ``,
+            `I have reviewed and electronically signed my IT Asset Agreement.`,
+            `- Employee Name: ${data.u || 'N/A'}`,
+            `- Employee Number: ${data.id || 'N/A'}`,
+            `- Signed At: ${record.__esignTimestamp || ''}`,
+            ``,
+            `The signed PDF (${filename}) has been downloaded and is attached to this email.`,
+            ``,
+            `Thank you,`,
+            `${data.u || ''}`
+          ].join('\n');
+          window.location.href = `mailto:${encodeURIComponent(tsgTo)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(mailBody)}`;
+        } finally {
+          emailTsgBtn.disabled = false;
+        }
+      });
+    }
     if (submitBtn) {
-      submitBtn.addEventListener('click', () => {
+      submitBtn.addEventListener('click', async () => {
         if (!agreeChk.checked) {
           alert('Please check the acknowledgment box before signing.');
           return;
@@ -3228,15 +3294,56 @@ function checkAndLaunchESignPortal() {
           alert('Please type your full name as your electronic signature.');
           return;
         }
+        submitBtn.disabled = true;
         record.__esignStatus = 'signed';
         record.__esignEmail = `${typedName} - ${data.em || data.id || 'Employee'}`;
         record.__esignTimestamp = `${getFormattedTodayDate()} ${new Date().toLocaleTimeString()}`;
         if (sheet) sheet.innerHTML = renderDocumentHTML(0) || '';
+        if (downloadSignedBtn) downloadSignedBtn.style.display = 'inline-flex';
+        if (emailTsgBtn) emailTsgBtn.style.display = 'inline-flex';
+
+        if (data.wh) {
+          try {
+            if (feedback) {
+              feedback.textContent = 'Signed! Sending signed PDF copy to TSG...';
+              feedback.style.display = 'inline';
+            }
+            const signedPdf = await buildStandaloneAgreementPdf(0);
+            const signedFilename = signedPdf.filename.replace(/\.pdf$/i, '_SIGNED.pdf');
+            await fetch(data.wh, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                event: 'agreement_signed',
+                to: data.tsg || '',
+                employeeNumber: data.id || '',
+                employeeName: data.u || '',
+                employeeEmail: data.em || '',
+                signedBy: typedName,
+                signedAt: record.__esignTimestamp,
+                subject: `SIGNED: IT Asset Agreement - ${data.u || 'Employee'} (${data.id || 'N/A'})`,
+                attachments: [{
+                  filename: signedFilename,
+                  contentType: signedPdf.contentType,
+                  contentBase64: signedPdf.contentBase64
+                }]
+              })
+            });
+            if (feedback) {
+              feedback.textContent = `Signed electronically on ${record.__esignTimestamp} and signed PDF copy sent to TSG!`;
+            }
+            initLucide();
+            return;
+          } catch (err) {
+            console.warn('Webhook signed-copy delivery failed:', err);
+          }
+        }
+
         if (feedback) {
-          feedback.textContent = `Signed electronically on ${record.__esignTimestamp}. You may now click "Print / Save PDF" to keep a signed copy.`;
+          feedback.textContent = `Signed electronically on ${record.__esignTimestamp}. Click "Send Signed Copy to TSG" or "Download Signed PDF" to share your signed copy.`;
           feedback.style.display = 'inline';
         }
-        submitBtn.disabled = true;
+        initLucide();
       });
     }
     initLucide();

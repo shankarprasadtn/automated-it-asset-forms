@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   
   <!-- Tailwind CSS is not requested; using Custom Vanilla CSS -->
-  <link rel="stylesheet" href="style.css?v=20261215f">
+  <link rel="stylesheet" href="style.css?v=20261215g">
   
   <!-- CDNs for helper libraries -->
   <!-- SheetJS for Excel files -->
@@ -455,6 +455,13 @@
         </div>
 
         <div class="form-group" style="border-top: 1px solid var(--border-color); padding-top: 0.75rem; margin-top: 0.25rem;">
+          <label class="form-label" for="esign-tsg-email">
+            TSG Return Email <span style="font-weight: 400; color: var(--text-muted);">(receives signed copy from employee, saved locally)</span>
+          </label>
+          <input type="email" id="esign-tsg-email" class="form-input" placeholder="e.g. tsg-support@ups.com">
+        </div>
+
+        <div class="form-group">
           <label class="form-label" for="esign-webhook-url">
             Automated Email Webhook / Power Automate URL <span style="font-weight: 400; color: var(--text-muted);">(optional, saved locally)</span>
           </label>
@@ -512,6 +519,12 @@
           <button class="btn btn-primary" id="btn-portal-submit-sign">
             <i data-lucide="pen-tool"></i> Sign Agreement Electronically
           </button>
+          <button class="btn btn-secondary" id="btn-portal-download-signed-pdf" style="display: none;">
+            <i data-lucide="download"></i> Download Signed PDF
+          </button>
+          <button class="btn btn-primary" id="btn-portal-email-tsg" style="display: none;">
+            <i data-lucide="send"></i> Send Signed Copy to TSG
+          </button>
           <span id="portal-sign-feedback" style="font-size: 0.84rem; color: #4ade80; display: none;"></span>
         </div>
       </div>
@@ -519,6 +532,6 @@
   </div>
 
   <!-- System Scripts -->
-  <script src="app.js?v=20261215f"></script>
+  <script src="app.js?v=20261215g"></script>
 </body>
 </html>
