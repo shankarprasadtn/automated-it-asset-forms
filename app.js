@@ -3177,6 +3177,9 @@ function checkAndLaunchESignPortal() {
       : data.t === 'macbook'
         ? DEFAULT_MACBOOK_TEMPLATE
         : DEFAULT_TEMPLATE;
+    if (elements.templateEditor) {
+      elements.templateEditor.value = appState.template;
+    }
     appState.headers = ['User Name', 'Employee ID', 'AD ID', 'Dept', 'Manager', 'H/O Date', 'Laptop Model', 'Desktop Model', 'MacBook Model', 'Serial Number', 'PC Name', 'Power Adapter', 'Mouse', 'Headset', 'Docking'];
     const record = {
       'User Name': data.u || '',
@@ -3243,3 +3246,7 @@ function checkAndLaunchESignPortal() {
     return false;
   }
 }
+
+window.addEventListener('hashchange', () => {
+  checkAndLaunchESignPortal();
+});
