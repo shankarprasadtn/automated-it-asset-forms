@@ -1313,8 +1313,10 @@ function handleDataParsed(headers, rows) {
   const hasData = rows.length > 0;
   elements.btnPrintCurrent.disabled = !hasData;
   elements.btnDownloadMdCurrent.disabled = !hasData;
+  if (elements.btnEsignCurrent) elements.btnEsignCurrent.disabled = !hasData;
   elements.btnPrintAll.disabled = !hasData;
   elements.btnZipAll.disabled = !hasData;
+  if (elements.btnEsignAll) elements.btnEsignAll.disabled = !hasData;
   
   if (hasData) {
     elements.previewPagination.style.display = 'flex';
