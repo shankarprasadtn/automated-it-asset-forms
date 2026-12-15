@@ -2741,12 +2741,30 @@ async function buildStandaloneAgreementPdf(recordIndex) {
   }
 
   const wrapper = document.createElement('div');
-  wrapper.style.width = '760px';
-  wrapper.style.padding = '16px 24px';
+  wrapper.className = 'document-sheet';
+  wrapper.style.width = '680px';
+  wrapper.style.maxWidth = '680px';
+  wrapper.style.padding = '12px 18px';
+  wrapper.style.boxSizing = 'border-box';
+  wrapper.style.boxShadow = 'none';
+  wrapper.style.borderRadius = '0';
   wrapper.style.background = '#ffffff';
   wrapper.style.color = '#111111';
   wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
   wrapper.innerHTML = htmlContent.replace(/<div class="page-break"><\/div>|<hr class="page-break">/gi, '<div style="page-break-after: always;"></div>');
+
+  // Ensure table cells in PDF wrap cleanly and use dark text
+  wrapper.querySelectorAll('th, td').forEach(cell => {
+    cell.style.whiteSpace = 'normal';
+    cell.style.overflow = 'visible';
+    cell.style.maxWidth = 'none';
+    if (cell.tagName === 'TH') {
+      cell.style.backgroundColor = '#f3f4f6';
+      cell.style.color = '#111111';
+    } else if (!cell.style.color) {
+      cell.style.color = '#111111';
+    }
+  });
 
   const opt = {
     margin: [10, 10, 10, 10],
