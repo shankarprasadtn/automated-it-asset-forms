@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   
   <!-- Tailwind CSS is not requested; using Custom Vanilla CSS -->
-  <link rel="stylesheet" href="style.css?v=20261215">
+  <link rel="stylesheet" href="style.css?v=20261215b">
   
   <!-- CDNs for helper libraries -->
   <!-- SheetJS for Excel files -->
@@ -417,6 +417,18 @@
 
         <div id="esign-single-fields">
           <div class="form-group">
+            <label class="form-label" for="esign-link-input">Direct E-Signature Link (auto-included in email)</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <input type="text" id="esign-link-input" class="form-input" readonly style="font-family: var(--font-mono); font-size: 0.76rem;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-esign-link" style="white-space: nowrap;">
+                <i data-lucide="copy"></i> Copy Link
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-download-esign-html" title="Download standalone HTML agreement to attach" style="white-space: nowrap;">
+                <i data-lucide="download"></i> .HTML
+              </button>
+            </div>
+          </div>
+          <div class="form-group">
             <label class="form-label" for="esign-recipient-email">Recipient Email (auto-generated from Employee Number)</label>
             <input type="email" id="esign-recipient-email" class="form-input" placeholder="employeenumber@ups.com">
           </div>
@@ -455,7 +467,46 @@
     </div>
   </div>
 
+  <!-- Employee E-Signature Portal (shown when opened via #esign= link) -->
+  <div id="esign-portal-view" class="esign-portal" style="display: none;">
+    <div class="esign-portal-header">
+      <div class="brand" style="margin: 0;">
+        <div class="brand-icon"><i data-lucide="shield-check"></i></div>
+        <div class="brand-details">
+          <h1>AssetFill E-Signature</h1>
+          <span>IT Asset Agreement Acknowledgment</span>
+        </div>
+      </div>
+      <div class="esign-portal-actions">
+        <button class="btn btn-secondary btn-sm" id="btn-portal-print">
+          <i data-lucide="printer"></i> Print / Save PDF
+        </button>
+      </div>
+    </div>
+    <div class="esign-portal-body">
+      <div class="document-sheet dynamic-sheet" id="esign-portal-sheet" style="margin: 0 auto;"></div>
+      <div class="esign-portal-signbox" id="esign-portal-signbox">
+        <h3>Electronic Signature &amp; Acknowledgment</h3>
+        <p id="esign-portal-signer-info" style="font-size: 0.85rem; color: var(--text-secondary); margin: 0;"></p>
+        <label class="esign-checkbox-row">
+          <input type="checkbox" id="chk-portal-agree">
+          <span>I have read and understood the agreement above, acknowledge receipt of the listed company property, and agree to comply with UPS IUSC policies.</span>
+        </label>
+        <div class="form-group">
+          <label class="form-label" for="portal-signature-name">Type Full Name as Electronic Signature</label>
+          <input type="text" id="portal-signature-name" class="form-input" placeholder="Full Name">
+        </div>
+        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center;">
+          <button class="btn btn-primary" id="btn-portal-submit-sign">
+            <i data-lucide="pen-tool"></i> Sign Agreement Electronically
+          </button>
+          <span id="portal-sign-feedback" style="font-size: 0.84rem; color: #4ade80; display: none;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- System Scripts -->
-  <script src="app.js?v=20261215"></script>
+  <script src="app.js?v=20261215b"></script>
 </body>
 </html>

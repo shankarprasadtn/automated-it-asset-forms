@@ -999,6 +999,9 @@ document.addEventListener('DOMContentLoaded', () => {
   initLucide();
   initTheme();
   populateLaptopModelsDatalist();
+  if (checkAndLaunchESignPortal()) {
+    return;
+  }
   loadDefaultTemplate();
   registerEvents();
   checkMappingStatus();
@@ -2646,6 +2649,47 @@ function getEmployeeEmailFromRecord(record) {
   return cleaned.includes('@') ? cleaned : `${cleaned}@ups.com`;
 }
 
+function encodeESignToken(obj) {
+  const json = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(json);
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeESignToken(token) {
+  let b64 = token.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  const binary = atob(b64);
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function buildESignLink(record, recordIndex) {
+  const empNum = getEmployeeNumberFromRecord(record);
+  const empName = getEmployeeNameFromRecord(record);
+  const email = getEmployeeEmailFromRecord(record);
+  const compactData = {
+    t: appState.assetType || 'laptop',
+    u: empName,
+    id: empNum,
+    em: email,
+    ad: getFieldValueByAliases(record, ['AD_ID'], ['adid']),
+    dp: getFieldValueByAliases(record, ['Dept'], ['dept', 'department']),
+    mg: getFieldValueByAliases(record, ['Manager'], ['manager']),
+    dt: getFieldValueByAliases(record, ['H_O_Date'], ['hodate', 'handoverdate', 'date']) || getFormattedTodayDate(),
+    md: getFieldValueByAliases(record, ['Laptop_Model', 'Desktop_Model', 'MacBook_Model'], ['laptopmodel', 'desktopmodel', 'macbookmodel', 'model']),
+    sn: getFieldValueByAliases(record, ['Serial_Number'], ['serialnumber', 'serialno', 'serial']),
+    pc: getFieldValueByAliases(record, ['PC_Name'], ['pcname', 'hostname']),
+    pa: getFieldValueByAliases(record, ['Power_Adapter'], ['poweradapter', 'poweradapterserial', 'poweradaptertag', 'adapter']),
+    ms: getFieldValueByAliases(record, ['Mouse'], ['mouse']),
+    hs: getFieldValueByAliases(record, ['Headset'], ['headset']),
+    dk: getFieldValueByAliases(record, ['Docking'], ['docking'])
+  };
+  const baseUrl = window.location.href.split('#')[0].split('?')[0];
+  return `${baseUrl}#esign=${encodeESignToken(compactData)}`;
+}
+
 function buildESignEmailPayload(record, recordIndex) {
   const empNum = getEmployeeNumberFromRecord(record);
   const empName = getEmployeeNameFromRecord(record) || 'Employee';
@@ -2655,6 +2699,7 @@ function buildESignEmailPayload(record, recordIndex) {
   const powerAdapter = getFieldValueByAliases(record, ['Power_Adapter'], ['poweradapter', 'poweradapterserial', 'poweradaptertag', 'adapter']);
   const pcName = getFieldValueByAliases(record, ['PC_Name'], ['pcname', 'hostname']);
   const hoDate = getFieldValueByAliases(record, ['H_O_Date'], ['hodate', 'handoverdate', 'date']) || getFormattedTodayDate();
+  const esignLink = buildESignLink(record, recordIndex);
 
   const subject = `IT Asset Agreement E-Signature Required - ${empName}${empNum ? ` (${empNum})` : ''}`;
   const body = [
@@ -2670,7 +2715,10 @@ function buildESignEmailPayload(record, recordIndex) {
     `- Power Adapter Tag: ${powerAdapter || 'N/A'}`,
     `- Handover Date: ${hoDate}`,
     ``,
-    `By replying "I AGREE AND E-SIGN" to this email (or completing the e-signature confirmation), you acknowledge receipt of the above company property and agree to comply with UPS Information Use and Security Compliance (IUSC) policies and the Guidelines of Usage.`,
+    `Click the link below to view and sign your agreement:`,
+    `${esignLink}`,
+    ``,
+    `Alternatively, you may reply "I AGREE AND E-SIGN" to this email to acknowledge receipt and compliance with UPS Information Use and Security Compliance (IUSC) policies.`,
     ``,
     `Thank you,`,
     `Technology Support Group (TSG)`
@@ -2685,6 +2733,7 @@ function buildESignEmailPayload(record, recordIndex) {
     powerAdapter,
     pcName,
     handoverDate: hoDate,
+    esignLink,
     subject,
     body,
     agreementHtml: renderDocumentHTML(recordIndex) || '',
@@ -2724,6 +2773,7 @@ function openESignModal(isBulk) {
   const singleFields = document.getElementById('esign-single-fields');
   const empNameEl = document.getElementById('esign-emp-name');
   const empIdEl = document.getElementById('esign-emp-id');
+  const linkInput = document.getElementById('esign-link-input');
   const emailInput = document.getElementById('esign-recipient-email');
   const subjectInput = document.getElementById('esign-email-subject');
   const bodyInput = document.getElementById('esign-email-body');
@@ -2760,6 +2810,7 @@ function openESignModal(isBulk) {
 
     empNameEl.textContent = payload.employeeName || '-';
     empIdEl.textContent = payload.employeeNumber || 'Missing Employee ID';
+    if (linkInput) linkInput.value = payload.esignLink || '';
     emailInput.value = payload.to;
     subjectInput.value = payload.subject;
     bodyInput.value = payload.body;
@@ -2786,6 +2837,42 @@ function registerESignEvents() {
   const webhookBtn = document.getElementById('btn-trigger-webhook');
   const markSignedBtn = document.getElementById('btn-mark-esigned');
   const webhookInput = document.getElementById('esign-webhook-url');
+  const copyLinkBtn = document.getElementById('btn-copy-esign-link');
+  const downloadHtmlBtn = document.getElementById('btn-download-esign-html');
+
+  if (copyLinkBtn) {
+    copyLinkBtn.addEventListener('click', async () => {
+      const linkVal = document.getElementById('esign-link-input').value;
+      if (!linkVal) return;
+      try {
+        await navigator.clipboard.writeText(linkVal);
+        showESignFeedback('E-Signature link copied to clipboard!', 'success');
+      } catch (err) {
+        const input = document.getElementById('esign-link-input');
+        input.select();
+        document.execCommand('copy');
+        showESignFeedback('E-Signature link copied!', 'success');
+      }
+    });
+  }
+
+  if (downloadHtmlBtn) {
+    downloadHtmlBtn.addEventListener('click', () => {
+      if (appState.rows.length === 0) return;
+      const htmlContent = renderDocumentHTML(appState.currentPreviewIndex) || '';
+      const record = appState.rows[appState.currentPreviewIndex];
+      const empName = (getEmployeeNameFromRecord(record) || 'Agreement').replace(/[^a-z0-9_-]+/gi, '_');
+      const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>IT Asset Agreement - ${escapeHtml(empName)}</title><style>body{font-family:Arial,sans-serif;max-width:820px;margin:2rem auto;padding:1.5rem;color:#111;background:#fff;}</style></head><body>${htmlContent}</body></html>`;
+      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `IT_Asset_Agreement_${empName}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showESignFeedback('Downloaded standalone HTML agreement for email attachment.', 'success');
+    });
+  }
 
   if (closeBtn) closeBtn.addEventListener('click', closeESignModal);
   if (modal) {
@@ -2913,5 +3000,90 @@ function registerESignEvents() {
       updateESignStatusBadge(record);
       updatePreview();
     });
+  }
+}
+
+function checkAndLaunchESignPortal() {
+  if (!window.location.hash || !window.location.hash.startsWith('#esign=')) {
+    return false;
+  }
+  try {
+    const token = window.location.hash.slice('#esign='.length);
+    const data = decodeESignToken(token);
+    const appEl = document.getElementById('app');
+    const portalEl = document.getElementById('esign-portal-view');
+    if (appEl) appEl.style.display = 'none';
+    if (portalEl) portalEl.style.display = 'flex';
+
+    appState.assetType = data.t || 'laptop';
+    appState.template = data.t === 'desktop'
+      ? DEFAULT_DESKTOP_TEMPLATE
+      : data.t === 'macbook'
+        ? DEFAULT_MACBOOK_TEMPLATE
+        : DEFAULT_TEMPLATE;
+    appState.headers = ['User Name', 'Employee ID', 'AD ID', 'Dept', 'Manager', 'H/O Date', 'Laptop Model', 'Desktop Model', 'MacBook Model', 'Serial Number', 'PC Name', 'Power Adapter', 'Mouse', 'Headset', 'Docking'];
+    const record = {
+      'User Name': data.u || '',
+      'Employee ID': data.id || '',
+      'AD ID': data.ad || '',
+      'Dept': data.dp || '',
+      'Manager': data.mg || '',
+      'H/O Date': data.dt || getFormattedTodayDate(),
+      'Laptop Model': data.md || '',
+      'Desktop Model': data.md || '',
+      'MacBook Model': data.md || '',
+      'Serial Number': data.sn || '',
+      'PC Name': data.pc || '',
+      'Power Adapter': data.pa || '',
+      'Mouse': data.ms || '',
+      'Headset': data.hs || '',
+      'Docking': data.dk || ''
+    };
+    appState.rows = [record];
+    parseTemplatePlaceholders();
+    autoMapColumns();
+
+    const sheet = document.getElementById('esign-portal-sheet');
+    const signerInfo = document.getElementById('esign-portal-signer-info');
+    const sigNameInput = document.getElementById('portal-signature-name');
+    const agreeChk = document.getElementById('chk-portal-agree');
+    const submitBtn = document.getElementById('btn-portal-submit-sign');
+    const printBtn = document.getElementById('btn-portal-print');
+    const feedback = document.getElementById('portal-sign-feedback');
+
+    if (sheet) sheet.innerHTML = renderDocumentHTML(0) || '';
+    if (signerInfo) signerInfo.textContent = `Signing as: ${data.u || 'Employee'} (${data.em || data.id || 'N/A'})`;
+    if (sigNameInput) sigNameInput.value = data.u || '';
+
+    if (printBtn) {
+      printBtn.addEventListener('click', () => window.print());
+    }
+    if (submitBtn) {
+      submitBtn.addEventListener('click', () => {
+        if (!agreeChk.checked) {
+          alert('Please check the acknowledgment box before signing.');
+          return;
+        }
+        const typedName = (sigNameInput.value || '').trim();
+        if (!typedName) {
+          alert('Please type your full name as your electronic signature.');
+          return;
+        }
+        record.__esignStatus = 'signed';
+        record.__esignEmail = `${typedName} - ${data.em || data.id || 'Employee'}`;
+        record.__esignTimestamp = `${getFormattedTodayDate()} ${new Date().toLocaleTimeString()}`;
+        if (sheet) sheet.innerHTML = renderDocumentHTML(0) || '';
+        if (feedback) {
+          feedback.textContent = `Signed electronically on ${record.__esignTimestamp}. You may now click "Print / Save PDF" to keep a signed copy.`;
+          feedback.style.display = 'inline';
+        }
+        submitBtn.disabled = true;
+      });
+    }
+    initLucide();
+    return true;
+  } catch (err) {
+    console.error('Invalid e-sign link:', err);
+    return false;
   }
 }
