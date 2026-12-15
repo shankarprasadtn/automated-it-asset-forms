@@ -1,0 +1,5 @@
+# Desktop wrapper dependencies (app.py)
+pywebview>=5.0
+
+# Optional: for packaging app.py into a standalone executable
+pyinstaller>=6.0
