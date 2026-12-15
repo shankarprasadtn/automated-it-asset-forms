@@ -2724,10 +2724,53 @@ function buildStandaloneAgreementHtml(recordIndex) {
   };
 }
 
-function triggerAgreementHtmlDownload(recordIndex) {
-  const doc = buildStandaloneAgreementHtml(recordIndex);
-  const blob = new Blob([doc.fullHtml], { type: 'text/html;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
+async function buildStandaloneAgreementPdf(recordIndex) {
+  const record = appState.rows[recordIndex];
+  const empName = getEmployeeNameFromRecord(record) || 'Agreement';
+  const safeName = empName.replace(/[^a-z0-9_-]+/gi, '_');
+  const htmlContent = renderDocumentHTML(recordIndex) || '';
+
+  if (!window.html2pdf) {
+    const doc = buildStandaloneAgreementHtml(recordIndex);
+    return {
+      filename: doc.filename,
+      contentType: doc.contentType,
+      blob: new Blob([doc.fullHtml], { type: 'text/html;charset=utf-8' }),
+      contentBase64: doc.contentBase64
+    };
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.style.width = '760px';
+  wrapper.style.padding = '16px 24px';
+  wrapper.style.background = '#ffffff';
+  wrapper.style.color = '#111111';
+  wrapper.style.fontFamily = 'Arial, Helvetica, sans-serif';
+  wrapper.innerHTML = htmlContent.replace(/<div class="page-break"><\/div>|<hr class="page-break">/gi, '<div style="page-break-after: always;"></div>');
+
+  const opt = {
+    margin: [10, 10, 10, 10],
+    filename: `IT_Asset_Agreement_${safeName}.pdf`,
+    image: { type: 'jpeg', quality: 0.96 },
+    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+  };
+
+  const pdfBlob = await window.html2pdf().set(opt).from(wrapper).outputPdf('blob');
+  const contentBase64 = await readFileAsBase64(pdfBlob);
+
+  return {
+    filename: `IT_Asset_Agreement_${safeName}.pdf`,
+    contentType: 'application/pdf',
+    blob: pdfBlob,
+    contentBase64
+  };
+}
+
+async function triggerAgreementPdfDownload(recordIndex) {
+  const doc = await buildStandaloneAgreementPdf(recordIndex);
+  const url = URL.createObjectURL(doc.blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = doc.filename;
@@ -2903,10 +2946,18 @@ function registerESignEvents() {
   }
 
   if (downloadHtmlBtn) {
-    downloadHtmlBtn.addEventListener('click', () => {
+    downloadHtmlBtn.addEventListener('click', async () => {
       if (appState.rows.length === 0) return;
-      const filename = triggerAgreementHtmlDownload(appState.currentPreviewIndex);
-      showESignFeedback(`Downloaded ${filename} for email attachment.`, 'success');
+      downloadHtmlBtn.disabled = true;
+      try {
+        showESignFeedback('Generating PDF agreement...', 'warning');
+        const filename = await triggerAgreementPdfDownload(appState.currentPreviewIndex);
+        showESignFeedback(`Downloaded ${filename} for email attachment.`, 'success');
+      } catch (err) {
+        showESignFeedback(`Failed to generate PDF: ${err.message}`, 'error');
+      } finally {
+        downloadHtmlBtn.disabled = false;
+      }
     });
   }
 
@@ -2924,7 +2975,7 @@ function registerESignEvents() {
   }
 
   if (mailtoBtn) {
-    mailtoBtn.addEventListener('click', () => {
+    mailtoBtn.addEventListener('click', async () => {
       if (appState.rows.length === 0) return;
       const to = document.getElementById('esign-recipient-email').value.trim();
       const subject = document.getElementById('esign-email-subject').value.trim();
@@ -2938,7 +2989,13 @@ function registerESignEvents() {
       const attachChk = document.getElementById('chk-esign-attach');
       let downloadedName = '';
       if (attachChk && attachChk.checked) {
-        downloadedName = triggerAgreementHtmlDownload(appState.currentPreviewIndex);
+        mailtoBtn.disabled = true;
+        try {
+          showESignFeedback('Generating PDF agreement for attachment...', 'warning');
+          downloadedName = await triggerAgreementPdfDownload(appState.currentPreviewIndex);
+        } finally {
+          mailtoBtn.disabled = false;
+        }
       }
 
       const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -2997,7 +3054,7 @@ function registerESignEvents() {
             }
             payload.attachments = [];
             if (shouldAttachAgreement) {
-              const doc = buildStandaloneAgreementHtml(i);
+              const doc = await buildStandaloneAgreementPdf(i);
               payload.attachments.push({
                 filename: doc.filename,
                 contentType: doc.contentType,
@@ -3023,7 +3080,7 @@ function registerESignEvents() {
           payload.body = document.getElementById('esign-email-body').value;
           payload.attachments = [];
           if (shouldAttachAgreement) {
-            const doc = buildStandaloneAgreementHtml(appState.currentPreviewIndex);
+            const doc = await buildStandaloneAgreementPdf(appState.currentPreviewIndex);
             payload.attachments.push({
               filename: doc.filename,
               contentType: doc.contentType,

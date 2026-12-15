@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   
   <!-- Tailwind CSS is not requested; using Custom Vanilla CSS -->
-  <link rel="stylesheet" href="style.css?v=20261215c">
+  <link rel="stylesheet" href="style.css?v=20261215d">
   
   <!-- CDNs for helper libraries -->
   <!-- SheetJS for Excel files -->
@@ -24,6 +24,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <!-- PDF.js for PDF files -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- html2pdf.js for generating PDF attachments -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <!-- Lucide Icons -->
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
 </head>
@@ -423,8 +425,8 @@
               <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-esign-link" style="white-space: nowrap;">
                 <i data-lucide="copy"></i> Copy Link
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-download-esign-html" title="Download standalone HTML agreement to attach" style="white-space: nowrap;">
-                <i data-lucide="download"></i> .HTML
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-download-esign-html" title="Download PDF agreement to attach" style="white-space: nowrap;">
+                <i data-lucide="download"></i> .PDF
               </button>
             </div>
           </div>
@@ -443,7 +445,7 @@
           <div class="form-group" style="background: rgba(0, 0, 0, 0.14); padding: 0.7rem 0.85rem; border-radius: 8px; border: 1px solid var(--border-color); gap: 0.55rem;">
             <label class="esign-checkbox-row" style="font-weight: 600;">
               <input type="checkbox" id="chk-esign-attach" checked>
-              <span>Attach Agreement File (.HTML) to Email</span>
+              <span>Attach Agreement PDF (.PDF) to Email</span>
             </label>
             <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
               <label class="form-label" for="esign-extra-attachment" style="margin: 0; font-weight: 400;">Optional extra attachment (PDF/DOCX):</label>
@@ -517,6 +519,6 @@
   </div>
 
   <!-- System Scripts -->
-  <script src="app.js?v=20261215c"></script>
+  <script src="app.js?v=20261215d"></script>
 </body>
 </html>
