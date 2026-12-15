@@ -14,12 +14,25 @@ let appState = {
   macbookTemplate: ''
 };
 
+// Supported Laptop Makes & Models for Dropdown Selection
+const LAPTOP_MAKES_AND_MODELS = {
+  Lenovo: [
+    'ThinkPad T14 Gen6 R7_PRO_ 32G 1T 11D',
+    'ThinkPad T14 Gen4 R7_PRO_ 32G 1T 11D',
+    'ThinkPad T14 Gen5 R7_PRO 32G 1T 11P',
+    'ThinkPad T14 Gen3 R7_PRO 32G 512G 11D'
+  ],
+  Dell: [
+    'Dell Pro 14 XCTO Base Laptop'
+  ]
+};
+
 // Default Agreement Template (Markdown)
 // Frozen Headers for data parsing support when user pastes data without header row
 const FROZEN_HEADERS = [
   "S.NO", "Laptop Model", "Serial Number", "PC Name", "User Name",
   "AD ID", "Employee ID", "Dept", "Manager", "Directors",
-  "H/O Date", "Headset", "Docking", "Mouse",
+  "H/O Date", "Headset", "Docking", "Mouse", "Power Adapter",
   "Replacement Laptop Model", "Replacement Serial Number",
   "Returned Laptop Model", "Returned Laptop Serial Number",
   "Desktop Model", "Cubicle Number", "Keyboard"
@@ -43,7 +56,7 @@ function getFrozenHeaders() {
     return [
       "S.NO", "Laptop Model", "Serial Number", "PC Name", "User Name",
       "AD ID", "Employee ID", "Dept", "Manager", "Directors",
-      "H/O Date", "Headset", "Docking", "Mouse",
+      "H/O Date", "Headset", "Docking", "Mouse", "Power Adapter",
       "Replacement Laptop Model", "Replacement Serial Number",
       "Returned Laptop Model", "Returned Laptop Serial Number",
       "Desktop Model", "Cubicle Number", "Keyboard"
@@ -359,7 +372,7 @@ const DEFAULT_TEMPLATE = `<div style="text-align: center; margin-bottom: 1.25rem
     <tr>
       <td style="border: 1px solid #444; padding: 4px 6px; text-align: center;">1</td>
       <td style="border: 1px solid #444; padding: 4px 6px;">POWER ADAPTER</td>
-      <td style="border: 1px solid #444; padding: 4px 6px;">-</td>
+      <td style="border: 1px solid #444; padding: 4px 6px;">{{Power_Adapter}}</td>
       <td style="border: 1px solid #444; padding: 4px 6px; text-align: center;">1</td>
       <td style="border: 1px solid #444; padding: 4px 6px;">NEW</td>
       <td style="border: 1px solid #444; padding: 4px 6px;"></td>
@@ -867,12 +880,12 @@ const DEFAULT_MACBOOK_TEMPLATE = `<div style="text-align: center; margin-bottom:
 const SAMPLE_DATA = [
   {
     "S.NO": "1",
-    "Laptop Model": "Dell Latitude 7440",
+    "Laptop Model": "ThinkPad T14 Gen6 R7_PRO_ 32G 1T 11D",
     "Serial Number": "5FX4Z73",
     "PC Name": "LAP-ENG-SREED",
     "User Name": "Samantha Reed",
     "AD ID": "sreed",
-    "Employee ID": "EMP-2026-904",
+    "Employee ID": "2026904",
     "Dept": "Product Engineering",
     "Manager": "Richard Hendricks",
     "Directors": "Jared Dunn",
@@ -880,19 +893,20 @@ const SAMPLE_DATA = [
     "Headset": "Jabra Evolve2 65",
     "Docking": "Dell USB-C Dual Dock",
     "Mouse": "Logitech MX Master 3S",
-    "Replacement Laptop Model": "ThinkPad T14 Gen 4",
+    "Power Adapter": "PA-65W-9041",
+    "Replacement Laptop Model": "ThinkPad T14 Gen4 R7_PRO_ 32G 1T 11D",
     "Replacement Serial Number": "PF3X9Y2Z",
-    "Returned Laptop Model": "ThinkPad T14 Gen 2",
+    "Returned Laptop Model": "ThinkPad T14 Gen3 R7_PRO 32G 512G 11D",
     "Returned Laptop Serial Number": "PF4CFLJN"
   },
   {
     "S.NO": "2",
-    "Laptop Model": "MacBook Pro 16\" M3 Max",
+    "Laptop Model": "Dell Pro 14 XCTO Base Laptop",
     "Serial Number": "C02G29XQMD6M",
     "PC Name": "LAP-OPS-MVANCE",
     "User Name": "Marcus Vance",
     "AD ID": "mvance",
-    "Employee ID": "EMP-2024-312",
+    "Employee ID": "2024312",
     "Dept": "Customer Operations",
     "Manager": "Erlich Bachman",
     "Directors": "Laurie Bream",
@@ -900,6 +914,7 @@ const SAMPLE_DATA = [
     "Headset": "Logitech H390",
     "Docking": "Caldigit TS4 Thunderbolt Dock",
     "Mouse": "Apple Magic Mouse",
+    "Power Adapter": "PA-DELL-3120",
     "Replacement Laptop Model": "",
     "Replacement Serial Number": "",
     "Returned Laptop Model": "",
@@ -940,8 +955,10 @@ const elements = {
   
   btnPrintCurrent: document.getElementById('btn-print-current'),
   btnDownloadMdCurrent: document.getElementById('btn-download-md-current'),
+  btnEsignCurrent: document.getElementById('btn-esign-current'),
   btnPrintAll: document.getElementById('btn-print-all'),
   btnZipAll: document.getElementById('btn-zip-all'),
+  btnEsignAll: document.getElementById('btn-esign-all'),
   printAllContainer: document.getElementById('print-all-container'),
   
   // Theme
@@ -981,11 +998,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   initLucide();
   initTheme();
+  populateLaptopModelsDatalist();
   loadDefaultTemplate();
   registerEvents();
   checkMappingStatus();
   syncReplacementInputs();
 });
+
+function populateLaptopModelsDatalist() {
+  const datalist = document.getElementById('laptop-models-datalist');
+  if (!datalist) return;
+  datalist.innerHTML = '';
+  Object.entries(LAPTOP_MAKES_AND_MODELS).forEach(([make, models]) => {
+    models.forEach(model => {
+      const opt = document.createElement('option');
+      opt.value = model;
+      opt.label = `${make} - ${model}`;
+      datalist.appendChild(opt);
+    });
+  });
+}
 
 function initLucide() {
   if (window.lucide) {
@@ -1676,6 +1708,18 @@ function autoMapColumns() {
           });
           if (dockingHeader) matchedHeader = dockingHeader;
         }
+      } else if (normPlaceholder === 'poweradapter') {
+        const adapterAliases = ['poweradapter', 'poweradapterserial', 'poweradaptertag', 'adapterserial', 'adaptertag', 'adapter', 'charger', 'acadapter'];
+        for (const alias of adapterAliases) {
+          const found = appState.headers.find(h => {
+            const norm = h.replace(/[\s_\-\/\\()]/g, '').toLowerCase();
+            return norm === alias || norm.includes(alias);
+          });
+          if (found) {
+            matchedHeader = found;
+            break;
+          }
+        }
       }
     }
     
@@ -1774,6 +1818,14 @@ function renderDocumentHTML(recordIndex) {
     renderedText = renderedText.replace(regex, value);
   });
   
+  // Apply electronic signature stamp if marked as e-signed
+  if (record.__esignStatus === 'signed') {
+    const signerEmail = record.__esignEmail || getEmployeeEmailFromRecord(record) || '';
+    const signedAt = record.__esignTimestamp || getFormattedTodayDate();
+    const stampHtml = `<p style="margin: 0; font-size: 0.72rem; color: #15803d; font-weight: 700;">&#10004; Electronically Signed (${escapeHtml(signerEmail)})</p><p style="margin: 0.15rem 0 0 0; font-size: 0.68rem; color: #444;">Timestamp: ${escapeHtml(signedAt)}</p><p style="margin-top: 0.2rem;"><strong>Employee Signature</strong></p>`;
+    renderedText = renderedText.replace(/<p>_____________________________________<\/p>\s*<p><strong>Employee Signature<\/strong><\/p>/i, stampHtml);
+  }
+
   // Convert Markdown to HTML
   if (window.marked && window.marked.parse) {
     return window.marked.parse(renderedText);
@@ -2019,6 +2071,115 @@ function renderManualEditForm() {
     label.className = 'form-label';
     label.textContent = header;
     
+    const normHeader = header.replace(/[\s_\-\/\\()]/g, '').toLowerCase();
+    const isLaptopModelField = appState.assetType === 'laptop' && (normHeader === 'laptopmodel' || normHeader === 'replacementlaptopmodel' || normHeader === 'returnedlaptopmodel');
+
+    if (isLaptopModelField) {
+      const currentVal = (record[header] || '').trim();
+      const pairWrap = document.createElement('div');
+      pairWrap.className = 'laptop-model-pair';
+
+      const makeSelect = document.createElement('select');
+      makeSelect.className = 'form-select';
+      makeSelect.innerHTML = '<option value="">-- Select Make --</option>' +
+        Object.keys(LAPTOP_MAKES_AND_MODELS).map(m => `<option value="${m}">${m}</option>`).join('');
+
+      const modelSelect = document.createElement('select');
+      modelSelect.className = 'form-select';
+
+      const customInput = document.createElement('input');
+      customInput.type = 'text';
+      customInput.className = 'form-input';
+      customInput.placeholder = `Enter custom ${header}`;
+      customInput.style.marginTop = '0.45rem';
+      customInput.style.display = 'none';
+
+      // Detect initial make from currentVal
+      let detectedMake = '';
+      for (const [make, models] of Object.entries(LAPTOP_MAKES_AND_MODELS)) {
+        if (models.includes(currentVal) || currentVal.toLowerCase().includes(make.toLowerCase()) || (make === 'Lenovo' && currentVal.toLowerCase().includes('thinkpad'))) {
+          detectedMake = make;
+          break;
+        }
+      }
+      makeSelect.value = detectedMake;
+
+      const populateModelsForMake = (make, selectedVal) => {
+        modelSelect.innerHTML = '<option value="">-- Select Model --</option>';
+        const models = make && LAPTOP_MAKES_AND_MODELS[make]
+          ? LAPTOP_MAKES_AND_MODELS[make]
+          : Object.values(LAPTOP_MAKES_AND_MODELS).flat();
+
+        models.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          modelSelect.appendChild(opt);
+        });
+
+        const customOpt = document.createElement('option');
+        customOpt.value = '__custom__';
+        customOpt.textContent = 'Other / Custom Model...';
+        modelSelect.appendChild(customOpt);
+
+        if (selectedVal && models.includes(selectedVal)) {
+          modelSelect.value = selectedVal;
+          customInput.style.display = 'none';
+        } else if (selectedVal) {
+          modelSelect.value = '__custom__';
+          customInput.value = selectedVal;
+          customInput.style.display = 'block';
+        } else {
+          modelSelect.value = '';
+          customInput.style.display = 'none';
+        }
+      };
+
+      const commitModelValue = (val) => {
+        record[header] = val;
+        updatePreview();
+        updateDataTablePreviewCell(header, val);
+        syncReplacementInputs();
+      };
+
+      populateModelsForMake(detectedMake, currentVal);
+
+      makeSelect.addEventListener('change', () => {
+        const chosenMake = makeSelect.value;
+        populateModelsForMake(chosenMake, '');
+        const models = chosenMake ? LAPTOP_MAKES_AND_MODELS[chosenMake] : [];
+        if (models.length === 1) {
+          modelSelect.value = models[0];
+          commitModelValue(models[0]);
+        } else {
+          commitModelValue('');
+        }
+      });
+
+      modelSelect.addEventListener('change', () => {
+        if (modelSelect.value === '__custom__') {
+          customInput.style.display = 'block';
+          customInput.focus();
+          commitModelValue(customInput.value);
+        } else {
+          customInput.style.display = 'none';
+          commitModelValue(modelSelect.value);
+        }
+      });
+
+      customInput.addEventListener('input', (e) => {
+        commitModelValue(e.target.value);
+      });
+
+      pairWrap.appendChild(makeSelect);
+      pairWrap.appendChild(modelSelect);
+      formGroup.appendChild(label);
+      formGroup.appendChild(pairWrap);
+      formGroup.appendChild(customInput);
+      container.appendChild(formGroup);
+      return;
+    }
+
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'form-input';
@@ -2125,8 +2286,10 @@ function syncDataState() {
   const hasData = appState.rows.length > 0;
   elements.btnPrintCurrent.disabled = !hasData;
   elements.btnDownloadMdCurrent.disabled = !hasData;
+  if (elements.btnEsignCurrent) elements.btnEsignCurrent.disabled = !hasData;
   elements.btnPrintAll.disabled = !hasData;
   elements.btnZipAll.disabled = !hasData;
+  if (elements.btnEsignAll) elements.btnEsignAll.disabled = !hasData;
   
   if (hasData) {
     elements.previewPagination.style.display = 'flex';
@@ -2248,8 +2411,15 @@ function registerEvents() {
   // Export Click Events
   elements.btnPrintCurrent.addEventListener('click', printCurrentRecord);
   elements.btnDownloadMdCurrent.addEventListener('click', downloadCurrentRecordMarkdown);
+  if (elements.btnEsignCurrent) {
+    elements.btnEsignCurrent.addEventListener('click', () => openESignModal(false));
+  }
   elements.btnPrintAll.addEventListener('click', printAllRecords);
   elements.btnZipAll.addEventListener('click', downloadAllRecordsZip);
+  if (elements.btnEsignAll) {
+    elements.btnEsignAll.addEventListener('click', () => openESignModal(true));
+  }
+  registerESignEvents();
   
   // Toggle replacement laptop (collected / returned) options
   const chkIncludeCollected = document.getElementById('chk-include-collected');
@@ -2416,5 +2586,330 @@ function ensureActiveRecord() {
     appState.currentPreviewIndex = 0;
     
     syncDataState();
+  }
+}
+
+// ==========================================================================
+// E-Signature Email Automation (employeenumber@ups.com)
+// ==========================================================================
+
+const ESIGN_WEBHOOK_STORAGE_KEY = 'assetfill_esign_webhook_url';
+let esignBulkMode = false;
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getFieldValueByAliases(record, placeholderNames, headerAliases) {
+  for (const pName of placeholderNames) {
+    const mapped = appState.mapping[pName];
+    if (mapped && record[mapped] !== undefined && String(record[mapped]).trim() !== '') {
+      return String(record[mapped]).trim();
+    }
+  }
+  for (const h of appState.headers) {
+    const norm = h.replace(/[\s_\-\/\\()]/g, '').toLowerCase();
+    if (headerAliases.includes(norm) && record[h] !== undefined && String(record[h]).trim() !== '') {
+      return String(record[h]).trim();
+    }
+  }
+  return '';
+}
+
+function getEmployeeNumberFromRecord(record) {
+  return getFieldValueByAliases(
+    record,
+    ['Employee_ID', 'Employee_Number', 'Emp_ID', 'Employee_No'],
+    ['employeeid', 'employeenumber', 'empid', 'employeeno', 'empno', 'emplid']
+  );
+}
+
+function getEmployeeNameFromRecord(record) {
+  return getFieldValueByAliases(
+    record,
+    ['User_Name', 'Employee_Name', 'Name'],
+    ['username', 'employeename', 'name', 'fullname']
+  );
+}
+
+function getEmployeeEmailFromRecord(record) {
+  const empNum = getEmployeeNumberFromRecord(record);
+  if (!empNum) return '';
+  const cleaned = empNum.replace(/\s+/g, '');
+  return cleaned.includes('@') ? cleaned : `${cleaned}@ups.com`;
+}
+
+function buildESignEmailPayload(record, recordIndex) {
+  const empNum = getEmployeeNumberFromRecord(record);
+  const empName = getEmployeeNameFromRecord(record) || 'Employee';
+  const email = getEmployeeEmailFromRecord(record);
+  const assetModel = getFieldValueByAliases(record, ['Laptop_Model', 'Desktop_Model', 'MacBook_Model'], ['laptopmodel', 'desktopmodel', 'macbookmodel', 'model']);
+  const serialNum = getFieldValueByAliases(record, ['Serial_Number'], ['serialnumber', 'serialno', 'serial']);
+  const powerAdapter = getFieldValueByAliases(record, ['Power_Adapter'], ['poweradapter', 'poweradapterserial', 'poweradaptertag', 'adapter']);
+  const pcName = getFieldValueByAliases(record, ['PC_Name'], ['pcname', 'hostname']);
+  const hoDate = getFieldValueByAliases(record, ['H_O_Date'], ['hodate', 'handoverdate', 'date']) || getFormattedTodayDate();
+
+  const subject = `IT Asset Agreement E-Signature Required - ${empName}${empNum ? ` (${empNum})` : ''}`;
+  const body = [
+    `Hello ${empName},`,
+    ``,
+    `Please review and electronically sign your UPS IT Asset Agreement ("Receipt for Company Property") for the following assigned equipment:`,
+    ``,
+    `- Employee Name: ${empName}`,
+    `- Employee Number: ${empNum || 'N/A'}`,
+    `- Asset Model: ${assetModel || 'N/A'}`,
+    `- Serial Number: ${serialNum || 'N/A'}`,
+    `- Host / PC Name: ${pcName || 'N/A'}`,
+    `- Power Adapter Tag: ${powerAdapter || 'N/A'}`,
+    `- Handover Date: ${hoDate}`,
+    ``,
+    `By replying "I AGREE AND E-SIGN" to this email (or completing the e-signature confirmation), you acknowledge receipt of the above company property and agree to comply with UPS Information Use and Security Compliance (IUSC) policies and the Guidelines of Usage.`,
+    ``,
+    `Thank you,`,
+    `Technology Support Group (TSG)`
+  ].join('\n');
+
+  return {
+    to: email,
+    employeeNumber: empNum,
+    employeeName: empName,
+    assetModel,
+    serialNumber: serialNum,
+    powerAdapter,
+    pcName,
+    handoverDate: hoDate,
+    subject,
+    body,
+    agreementHtml: renderDocumentHTML(recordIndex) || '',
+    timestamp: new Date().toISOString()
+  };
+}
+
+function showESignFeedback(message, type) {
+  const el = document.getElementById('esign-feedback');
+  if (!el) return;
+  el.textContent = message;
+  el.className = `esign-feedback ${type || 'success'}`;
+  el.style.display = 'block';
+}
+
+function updateESignStatusBadge(record) {
+  const badge = document.getElementById('esign-status-badge');
+  if (!badge) return;
+  if (record && record.__esignStatus === 'signed') {
+    badge.textContent = `E-Signed (${record.__esignTimestamp || ''})`;
+    badge.className = 'esign-status-pill signed';
+  } else if (record && record.__esignStatus === 'sent') {
+    badge.textContent = `Sent to ${record.__esignEmail || ''}`;
+    badge.className = 'esign-status-pill sent';
+  } else {
+    badge.textContent = 'Not Sent';
+    badge.className = 'esign-status-pill';
+  }
+}
+
+function openESignModal(isBulk) {
+  if (appState.rows.length === 0) return;
+  esignBulkMode = !!isBulk;
+
+  const modal = document.getElementById('esign-modal');
+  const titleEl = document.getElementById('esign-modal-title');
+  const singleFields = document.getElementById('esign-single-fields');
+  const empNameEl = document.getElementById('esign-emp-name');
+  const empIdEl = document.getElementById('esign-emp-id');
+  const emailInput = document.getElementById('esign-recipient-email');
+  const subjectInput = document.getElementById('esign-email-subject');
+  const bodyInput = document.getElementById('esign-email-body');
+  const webhookInput = document.getElementById('esign-webhook-url');
+  const markBtn = document.getElementById('btn-mark-esigned');
+  const mailtoBtn = document.getElementById('btn-trigger-mailto');
+  const feedback = document.getElementById('esign-feedback');
+
+  if (feedback) feedback.style.display = 'none';
+  if (webhookInput) {
+    webhookInput.value = localStorage.getItem(ESIGN_WEBHOOK_STORAGE_KEY) || '';
+  }
+
+  if (esignBulkMode) {
+    titleEl.textContent = `Bulk E-Signature Dispatch (${appState.rows.length} Records)`;
+    singleFields.style.display = 'none';
+    if (markBtn) markBtn.style.display = 'none';
+    if (mailtoBtn) mailtoBtn.style.display = 'none';
+
+    const validCount = appState.rows.filter(r => getEmployeeEmailFromRecord(r)).length;
+    empNameEl.textContent = `${appState.rows.length} records loaded`;
+    empIdEl.textContent = `${validCount} with valid employeenumber@ups.com`;
+    updateESignStatusBadge(null);
+  } else {
+    const record = appState.rows[appState.currentPreviewIndex];
+    const payload = buildESignEmailPayload(record, appState.currentPreviewIndex);
+
+    titleEl.textContent = 'Send Agreement for E-Signature';
+    singleFields.style.display = 'flex';
+    singleFields.style.flexDirection = 'column';
+    singleFields.style.gap = '0.85rem';
+    if (markBtn) markBtn.style.display = 'inline-flex';
+    if (mailtoBtn) mailtoBtn.style.display = 'inline-flex';
+
+    empNameEl.textContent = payload.employeeName || '-';
+    empIdEl.textContent = payload.employeeNumber || 'Missing Employee ID';
+    emailInput.value = payload.to;
+    subjectInput.value = payload.subject;
+    bodyInput.value = payload.body;
+    updateESignStatusBadge(record);
+
+    if (!payload.employeeNumber) {
+      showESignFeedback('Employee Number was not found for this record. Enter the recipient email manually or map Employee_ID in Step 3.', 'warning');
+    }
+  }
+
+  modal.style.display = 'flex';
+  initLucide();
+}
+
+function closeESignModal() {
+  const modal = document.getElementById('esign-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function registerESignEvents() {
+  const closeBtn = document.getElementById('btn-close-esign-modal');
+  const modal = document.getElementById('esign-modal');
+  const mailtoBtn = document.getElementById('btn-trigger-mailto');
+  const webhookBtn = document.getElementById('btn-trigger-webhook');
+  const markSignedBtn = document.getElementById('btn-mark-esigned');
+  const webhookInput = document.getElementById('esign-webhook-url');
+
+  if (closeBtn) closeBtn.addEventListener('click', closeESignModal);
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeESignModal();
+    });
+  }
+
+  if (webhookInput) {
+    webhookInput.addEventListener('change', () => {
+      localStorage.setItem(ESIGN_WEBHOOK_STORAGE_KEY, webhookInput.value.trim());
+    });
+  }
+
+  if (mailtoBtn) {
+    mailtoBtn.addEventListener('click', () => {
+      if (appState.rows.length === 0) return;
+      const to = document.getElementById('esign-recipient-email').value.trim();
+      const subject = document.getElementById('esign-email-subject').value.trim();
+      const body = document.getElementById('esign-email-body').value;
+
+      if (!to) {
+        showESignFeedback('Please enter a recipient email address (e.g. employeenumber@ups.com).', 'error');
+        return;
+      }
+
+      const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+
+      const record = appState.rows[appState.currentPreviewIndex];
+      record.__esignStatus = 'sent';
+      record.__esignEmail = to;
+      updateESignStatusBadge(record);
+      showESignFeedback(`Email client triggered for ${to}.`, 'success');
+    });
+  }
+
+  if (webhookBtn) {
+    webhookBtn.addEventListener('click', async () => {
+      const webhookUrl = (document.getElementById('esign-webhook-url').value || '').trim();
+      localStorage.setItem(ESIGN_WEBHOOK_STORAGE_KEY, webhookUrl);
+
+      if (!webhookUrl) {
+        showESignFeedback('Enter an Automated Email Webhook / Power Automate URL above to send silently, or use "Open Email Client" for direct mailto dispatch.', 'warning');
+        return;
+      }
+
+      webhookBtn.disabled = true;
+      const originalText = webhookBtn.innerHTML;
+      webhookBtn.innerHTML = '<i data-lucide="loader-2"></i> Sending...';
+
+      try {
+        if (esignBulkMode) {
+          let sent = 0;
+          let skipped = 0;
+          for (let i = 0; i < appState.rows.length; i++) {
+            const record = appState.rows[i];
+            const payload = buildESignEmailPayload(record, i);
+            if (!payload.to) {
+              skipped++;
+              continue;
+            }
+            const res = await fetch(webhookUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status} on record ${i + 1}`);
+            record.__esignStatus = 'sent';
+            record.__esignEmail = payload.to;
+            sent++;
+          }
+          showESignFeedback(`Automated e-signature emails sent: ${sent}. Skipped (missing Employee Number): ${skipped}.`, sent > 0 ? 'success' : 'warning');
+        } else {
+          const record = appState.rows[appState.currentPreviewIndex];
+          const payload = buildESignEmailPayload(record, appState.currentPreviewIndex);
+          payload.to = document.getElementById('esign-recipient-email').value.trim();
+          payload.subject = document.getElementById('esign-email-subject').value.trim();
+          payload.body = document.getElementById('esign-email-body').value;
+
+          if (!payload.to) {
+            showESignFeedback('Please enter a recipient email address.', 'error');
+            return;
+          }
+
+          const res = await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`Webhook returned HTTP ${res.status}`);
+
+          record.__esignStatus = 'sent';
+          record.__esignEmail = payload.to;
+          updateESignStatusBadge(record);
+          showESignFeedback(`Automated e-signature email successfully triggered to ${payload.to}!`, 'success');
+        }
+      } catch (err) {
+        showESignFeedback(`Failed to send via webhook: ${err.message}`, 'error');
+      } finally {
+        webhookBtn.disabled = false;
+        webhookBtn.innerHTML = originalText;
+        initLucide();
+      }
+    });
+  }
+
+  if (markSignedBtn) {
+    markSignedBtn.addEventListener('click', () => {
+      if (appState.rows.length === 0 || esignBulkMode) return;
+      const record = appState.rows[appState.currentPreviewIndex];
+      const email = (document.getElementById('esign-recipient-email').value || '').trim() || getEmployeeEmailFromRecord(record);
+
+      if (record.__esignStatus === 'signed') {
+        delete record.__esignStatus;
+        delete record.__esignTimestamp;
+        delete record.__esignEmail;
+        showESignFeedback('E-Signature stamp removed from agreement.', 'warning');
+      } else {
+        record.__esignStatus = 'signed';
+        record.__esignEmail = email || 'employeenumber@ups.com';
+        record.__esignTimestamp = `${getFormattedTodayDate()} ${new Date().toLocaleTimeString()}`;
+        showESignFeedback(`Agreement stamped as Electronically Signed by ${record.__esignEmail}.`, 'success');
+      }
+      updateESignStatusBadge(record);
+      updatePreview();
+    });
   }
 }
