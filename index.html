@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   
   <!-- Tailwind CSS is not requested; using Custom Vanilla CSS -->
-  <link rel="stylesheet" href="style.css?v=20261215b">
+  <link rel="stylesheet" href="style.css?v=20261215c">
   
   <!-- CDNs for helper libraries -->
   <!-- SheetJS for Excel files -->
@@ -438,7 +438,17 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="esign-email-body">Email Message & E-Signature Request</label>
-            <textarea id="esign-email-body" class="form-input" rows="6" style="resize: vertical; font-family: var(--font-sans);"></textarea>
+            <textarea id="esign-email-body" class="form-input" rows="5" style="resize: vertical; font-family: var(--font-sans);"></textarea>
+          </div>
+          <div class="form-group" style="background: rgba(0, 0, 0, 0.14); padding: 0.7rem 0.85rem; border-radius: 8px; border: 1px solid var(--border-color); gap: 0.55rem;">
+            <label class="esign-checkbox-row" style="font-weight: 600;">
+              <input type="checkbox" id="chk-esign-attach" checked>
+              <span>Attach Agreement File (.HTML) to Email</span>
+            </label>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <label class="form-label" for="esign-extra-attachment" style="margin: 0; font-weight: 400;">Optional extra attachment (PDF/DOCX):</label>
+              <input type="file" id="esign-extra-attachment" accept=".pdf,.docx,.doc,.html,.txt" style="font-size: 0.78rem; color: var(--text-secondary);">
+            </div>
           </div>
         </div>
 
@@ -507,6 +517,6 @@
   </div>
 
   <!-- System Scripts -->
-  <script src="app.js?v=20261215b"></script>
+  <script src="app.js?v=20261215c"></script>
 </body>
 </html>

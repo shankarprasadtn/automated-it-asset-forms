@@ -2690,6 +2690,52 @@ function buildESignLink(record, recordIndex) {
   return `${baseUrl}#esign=${encodeESignToken(compactData)}`;
 }
 
+function encodeTextToBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return btoa(binary);
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx !== -1 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read attachment file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function buildStandaloneAgreementHtml(recordIndex) {
+  const record = appState.rows[recordIndex];
+  const empName = getEmployeeNameFromRecord(record) || 'Agreement';
+  const safeName = empName.replace(/[^a-z0-9_-]+/gi, '_');
+  const htmlContent = renderDocumentHTML(recordIndex) || '';
+  const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>IT Asset Agreement - ${escapeHtml(empName)}</title><style>body{font-family:Arial,sans-serif;max-width:820px;margin:2rem auto;padding:1.5rem;color:#111;background:#fff;}</style></head><body>${htmlContent}</body></html>`;
+  return {
+    filename: `IT_Asset_Agreement_${safeName}.html`,
+    contentType: 'text/html',
+    fullHtml,
+    contentBase64: encodeTextToBase64(fullHtml)
+  };
+}
+
+function triggerAgreementHtmlDownload(recordIndex) {
+  const doc = buildStandaloneAgreementHtml(recordIndex);
+  const blob = new Blob([doc.fullHtml], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = doc.filename;
+  a.click();
+  URL.revokeObjectURL(url);
+  return doc.filename;
+}
+
 function buildESignEmailPayload(record, recordIndex) {
   const empNum = getEmployeeNumberFromRecord(record);
   const empName = getEmployeeNameFromRecord(record) || 'Employee';
@@ -2859,18 +2905,8 @@ function registerESignEvents() {
   if (downloadHtmlBtn) {
     downloadHtmlBtn.addEventListener('click', () => {
       if (appState.rows.length === 0) return;
-      const htmlContent = renderDocumentHTML(appState.currentPreviewIndex) || '';
-      const record = appState.rows[appState.currentPreviewIndex];
-      const empName = (getEmployeeNameFromRecord(record) || 'Agreement').replace(/[^a-z0-9_-]+/gi, '_');
-      const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>IT Asset Agreement - ${escapeHtml(empName)}</title><style>body{font-family:Arial,sans-serif;max-width:820px;margin:2rem auto;padding:1.5rem;color:#111;background:#fff;}</style></head><body>${htmlContent}</body></html>`;
-      const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `IT_Asset_Agreement_${empName}.html`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showESignFeedback('Downloaded standalone HTML agreement for email attachment.', 'success');
+      const filename = triggerAgreementHtmlDownload(appState.currentPreviewIndex);
+      showESignFeedback(`Downloaded ${filename} for email attachment.`, 'success');
     });
   }
 
@@ -2899,6 +2935,12 @@ function registerESignEvents() {
         return;
       }
 
+      const attachChk = document.getElementById('chk-esign-attach');
+      let downloadedName = '';
+      if (attachChk && attachChk.checked) {
+        downloadedName = triggerAgreementHtmlDownload(appState.currentPreviewIndex);
+      }
+
       const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       window.location.href = mailtoUrl;
 
@@ -2906,7 +2948,12 @@ function registerESignEvents() {
       record.__esignStatus = 'sent';
       record.__esignEmail = to;
       updateESignStatusBadge(record);
-      showESignFeedback(`Email client triggered for ${to}.`, 'success');
+      showESignFeedback(
+        downloadedName
+          ? `Email client opened for ${to}. Downloaded ${downloadedName} — attach it to the email window before sending.`
+          : `Email client triggered for ${to}.`,
+        'success'
+      );
     });
   }
 
@@ -2925,6 +2972,19 @@ function registerESignEvents() {
       webhookBtn.innerHTML = '<i data-lucide="loader-2"></i> Sending...';
 
       try {
+        const attachChk = document.getElementById('chk-esign-attach');
+        const shouldAttachAgreement = !attachChk || attachChk.checked;
+        const extraFileInput = document.getElementById('esign-extra-attachment');
+        let extraAttachment = null;
+        if (!esignBulkMode && extraFileInput && extraFileInput.files && extraFileInput.files.length > 0) {
+          const f = extraFileInput.files[0];
+          extraAttachment = {
+            filename: f.name,
+            contentType: f.type || 'application/octet-stream',
+            contentBase64: await readFileAsBase64(f)
+          };
+        }
+
         if (esignBulkMode) {
           let sent = 0;
           let skipped = 0;
@@ -2934,6 +2994,15 @@ function registerESignEvents() {
             if (!payload.to) {
               skipped++;
               continue;
+            }
+            payload.attachments = [];
+            if (shouldAttachAgreement) {
+              const doc = buildStandaloneAgreementHtml(i);
+              payload.attachments.push({
+                filename: doc.filename,
+                contentType: doc.contentType,
+                contentBase64: doc.contentBase64
+              });
             }
             const res = await fetch(webhookUrl, {
               method: 'POST',
@@ -2952,6 +3021,18 @@ function registerESignEvents() {
           payload.to = document.getElementById('esign-recipient-email').value.trim();
           payload.subject = document.getElementById('esign-email-subject').value.trim();
           payload.body = document.getElementById('esign-email-body').value;
+          payload.attachments = [];
+          if (shouldAttachAgreement) {
+            const doc = buildStandaloneAgreementHtml(appState.currentPreviewIndex);
+            payload.attachments.push({
+              filename: doc.filename,
+              contentType: doc.contentType,
+              contentBase64: doc.contentBase64
+            });
+          }
+          if (extraAttachment) {
+            payload.attachments.push(extraAttachment);
+          }
 
           if (!payload.to) {
             showESignFeedback('Please enter a recipient email address.', 'error');
@@ -2968,7 +3049,7 @@ function registerESignEvents() {
           record.__esignStatus = 'sent';
           record.__esignEmail = payload.to;
           updateESignStatusBadge(record);
-          showESignFeedback(`Automated e-signature email successfully triggered to ${payload.to}!`, 'success');
+          showESignFeedback(`Automated e-signature email (with ${payload.attachments.length} attachment(s)) sent to ${payload.to}!`, 'success');
         }
       } catch (err) {
         showESignFeedback(`Failed to send via webhook: ${err.message}`, 'error');
