@@ -2691,6 +2691,10 @@ function buildESignLink(record, recordIndex) {
   };
   if (tsgEmail) compactData.tsg = tsgEmail;
   if (webhookUrl) compactData.wh = webhookUrl;
+  if (record.__esignStatus === 'signed') {
+    compactData.sb = record.__esignEmail || '';
+    compactData.sa = record.__esignTimestamp || '';
+  }
   const baseUrl = window.location.href.split('#')[0].split('?')[0];
   return `${baseUrl}#esign=${encodeESignToken(compactData)}`;
 }
@@ -3244,6 +3248,21 @@ function checkAndLaunchESignPortal() {
     if (signerInfo) signerInfo.textContent = `Signing as: ${data.u || 'Employee'} (${data.em || data.id || 'N/A'})`;
     if (sigNameInput) sigNameInput.value = data.u || '';
 
+    // If opened via a signed verification link, render the signed state immediately
+    if (data.sb && data.sa) {
+      record.__esignStatus = 'signed';
+      record.__esignEmail = data.sb;
+      record.__esignTimestamp = data.sa;
+      if (sheet) sheet.innerHTML = renderDocumentHTML(0) || '';
+      if (agreeChk) agreeChk.checked = true;
+      if (submitBtn) submitBtn.style.display = 'none';
+      if (downloadSignedBtn) downloadSignedBtn.style.display = 'inline-flex';
+      if (feedback) {
+        feedback.textContent = `Signed electronically by ${data.sb} on ${data.sa}.`;
+        feedback.style.display = 'inline';
+      }
+    }
+
     if (printBtn) {
       printBtn.addEventListener('click', () => window.print());
     }
@@ -3262,6 +3281,7 @@ function checkAndLaunchESignPortal() {
         emailTsgBtn.disabled = true;
         try {
           const filename = await triggerAgreementPdfDownload(0);
+          const signedLink = buildESignLink(record, 0);
           const tsgTo = data.tsg || '';
           const subj = `SIGNED: IT Asset Agreement - ${data.u || 'Employee'} (${data.id || 'N/A'})`;
           const mailBody = [
@@ -3270,9 +3290,13 @@ function checkAndLaunchESignPortal() {
             `I have reviewed and electronically signed my IT Asset Agreement.`,
             `- Employee Name: ${data.u || 'N/A'}`,
             `- Employee Number: ${data.id || 'N/A'}`,
+            `- Signed By: ${record.__esignEmail || ''}`,
             `- Signed At: ${record.__esignTimestamp || ''}`,
             ``,
-            `The signed PDF (${filename}) has been downloaded and is attached to this email.`,
+            `View & Download Signed Agreement Copy:`,
+            `${signedLink}`,
+            ``,
+            `(Note: Browser mailto links cannot auto-attach files. If needed, please attach ${filename} from your Downloads folder, or use the signed link above.)`,
             ``,
             `Thank you,`,
             `${data.u || ''}`
