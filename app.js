@@ -3202,6 +3202,8 @@ function checkAndLaunchESignPortal() {
     const portalEl = document.getElementById('esign-portal-view');
     if (appEl) appEl.style.display = 'none';
     if (portalEl) portalEl.style.display = 'flex';
+    document.body.style.overflow = 'auto';
+    document.body.style.height = 'auto';
 
     appState.assetType = data.t || 'laptop';
     appState.template = data.t === 'desktop'
